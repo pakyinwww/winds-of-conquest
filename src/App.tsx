@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BUILDING_DEFS,
   BuildingType,
   GameState,
   MAP_HEIGHT,
-  MAP_WIDTH,
-  TERRAIN_INFO,
   UnitTypeId,
-  seasonName,
   tileIndex,
   wrapX,
 } from './engine/types';
+import { t, tBuilding, tCity, tFaction, tSeason, tTerrain, useI18n } from './i18n';
 import { createScenario1206State } from './engine/scenario1206';
 import { computeReachableTiles } from './engine/pathfinding';
 import {
@@ -35,6 +32,7 @@ import { MiniMap } from './ui/MiniMap';
 import { TacticalModal } from './ui/TacticalModal';
 
 export function App() {
+  const { locale } = useI18n();
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [tick, setTick] = useState(0); // forces React re-render after in-place engine mutations
   const [camera, setCamera] = useState<Camera>({ x: 150, y: 24, zoom: 28 });
@@ -100,7 +98,7 @@ export function App() {
     ctx.scale(dpr, dpr);
     rendererRef.current.render(ctx, viewport.w, viewport.h, gameState, camera, reachable, hoverTile);
     ctx.restore();
-  }, [gameState, camera, viewport, reachable, hoverTile, tick]);
+  }, [gameState, camera, viewport, reachable, hoverTile, tick, locale]);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
@@ -208,12 +206,19 @@ export function App() {
     if (!hoverTile) return null;
     const idx = tileIndex(hoverTile.x, hoverTile.y);
     const fogVal = gameState.fog[idx];
-    if (fogVal === 0) return `(${hoverTile.x}, ${hoverTile.y}) 未知羊皮紙秘境`;
-    const t = gameState.tiles[idx];
-    const parts = [`(${hoverTile.x}, ${hoverTile.y})`, TERRAIN_INFO[t.terrain].name];
-    if (t.cityId) parts.push(`城市：${gameState.cities[t.cityId].name}`);
-    if (t.building) parts.push(`設施：${BUILDING_DEFS[t.building].name}`);
-    if (t.ownerFactionId) parts.push(`領地：${gameState.factions[t.ownerFactionId].shortName}`);
+    if (fogVal === 0) return t('unexploredTile', { x: hoverTile.x, y: hoverTile.y }, locale);
+    const tile = gameState.tiles[idx];
+    const parts = [`(${hoverTile.x}, ${hoverTile.y})`, tTerrain(tile.terrain, locale)];
+    if (tile.cityId) {
+      const c = gameState.cities[tile.cityId];
+      parts.push(t('hoverCity', { name: tCity(c.id, c.name, locale).name }, locale));
+    }
+    if (tile.building) {
+      parts.push(t('hoverBuilding', { name: tBuilding(tile.building, locale).name }, locale));
+    }
+    if (tile.ownerFactionId) {
+      parts.push(t('hoverOwner', { name: tFaction(tile.ownerFactionId, locale).shortName }, locale));
+    }
     return parts.join(' ・ ');
   })();
 
@@ -349,7 +354,7 @@ export function App() {
         {gameState.logs.slice(0, 8).map((entry) => (
           <div key={entry.id} style={{ color: entry.type === 'conquest' ? '#f2cf7e' : '#dfd2b8' }}>
             <span style={{ color: '#8f7d60', marginRight: 6 }}>
-              [{entry.year}{seasonName(entry.season)}]
+              [{entry.year} {tSeason(entry.season, locale)}]
             </span>
             {entry.message}
           </div>
@@ -361,8 +366,8 @@ export function App() {
           battle={gameState.activeBattle}
           attackerColor={gameState.factions[gameState.activeBattle.attackerFactionId].color}
           defenderColor={gameState.factions[gameState.activeBattle.defenderFactionId].color}
-          attackerFactionName={gameState.factions[gameState.activeBattle.attackerFactionId].name}
-          defenderFactionName={gameState.factions[gameState.activeBattle.defenderFactionId].name}
+          attackerFactionName={tFaction(gameState.activeBattle.attackerFactionId, locale).name}
+          defenderFactionName={tFaction(gameState.activeBattle.defenderFactionId, locale).name}
           onCellClick={handleTacticalCellClick}
           onEndPhase={() => {
             endTacticalPlayerPhase(gameState.activeBattle!);

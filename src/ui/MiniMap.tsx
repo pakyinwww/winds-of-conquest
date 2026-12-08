@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { GameState, MAP_HEIGHT, MAP_WIDTH, wrapX } from '../engine/types';
 import { Camera } from '../renderer/WorldCanvas';
+import { t, useI18n } from '../i18n';
 
 interface MiniMapProps {
   state: GameState;
@@ -17,6 +18,7 @@ export const MiniMap: React.FC<MiniMapProps> = ({
   viewportH,
   onJump,
 }) => {
+  const { locale } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const w = 210;
   const h = 105;
@@ -99,8 +101,8 @@ export const MiniMap: React.FC<MiniMapProps> = ({
   return (
     <div className="minimap-box">
       <div style={{ fontSize: 11, color: '#d6a954', marginBottom: 4, display: 'flex', justifyContent: 'space-between' }}>
-        <span className="serif">全世界輿圖 (200×100)</span>
-        <span style={{ color: '#9c8c72' }}>點擊跳轉</span>
+        <span className="serif">{t('minimapTitle', undefined, locale)}</span>
+        <span style={{ color: '#9c8c72' }}>{t('minimapHint', undefined, locale)}</span>
       </div>
       <canvas
         ref={canvasRef}

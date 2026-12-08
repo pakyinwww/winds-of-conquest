@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { TACTICAL_SIZE, TacticalBattleState, UNIT_DEFS } from '../engine/types';
 import { renderTacticalCanvas } from '../renderer/TacticalCanvas';
+import { t, tUnit, useI18n } from '../i18n';
 
 interface TacticalModalProps {
   battle: TacticalBattleState;
@@ -27,6 +28,7 @@ export const TacticalModal: React.FC<TacticalModalProps> = ({
   onAutoResolve,
   onFinish,
 }) => {
+  const { locale } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -35,7 +37,16 @@ export const TacticalModal: React.FC<TacticalModalProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     renderTacticalCanvas(ctx, CANVAS_PX, battle, attackerColor, defenderColor);
-  }, [battle, battle.turn, battle.selectedUnitId, battle.gateHp, battle.logs.length, attackerColor, defenderColor]);
+  }, [
+    battle,
+    battle.turn,
+    battle.selectedUnitId,
+    battle.gateHp,
+    battle.logs.length,
+    attackerColor,
+    defenderColor,
+    locale,
+  ]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -54,10 +65,10 @@ export const TacticalModal: React.FC<TacticalModalProps> = ({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, alignItems: 'center' }}>
             <span className="serif" style={{ fontSize: 19, fontWeight: 700, color: '#f2cf7e' }}>
-              {battle.isSiege ? '🏰 15×15 攻城戰場' : '⚔️ 15×15 主力野戰'}
+              {battle.isSiege ? t('tacticalSiegeTitle', undefined, locale) : t('tacticalFieldTitle', undefined, locale)}
             </span>
             <span style={{ fontSize: 13, color: '#d4c4a8' }}>
-              第 {battle.turn} / {battle.maxTurns} 回合
+              {t('tacticalTurn', { turn: battle.turn, max: battle.maxTurns }, locale)}
             </span>
           </div>
           <canvas
@@ -73,27 +84,26 @@ export const TacticalModal: React.FC<TacticalModalProps> = ({
             }}
           />
           <div style={{ fontSize: 11.5, color: '#b8a88a', marginTop: 6 }}>
-            操作：點選我方圓形部隊 → 點<span style={{ color: '#60a5fa' }}>藍色格</span>移動、點
-            <span style={{ color: '#f87171' }}>紅色格</span>攻擊敵軍或城門（門）。
+            {t('tacticalHelp', undefined, locale)}
           </div>
         </div>
 
         <div className="tactical-sidebar">
           <div className="stat-box">
             <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 700 }}>
-              攻方：{attackerFactionName}（{battle.attackerGeneralName}）
+              {t('tacticalAttacker', { faction: attackerFactionName, gen: battle.attackerGeneralName }, locale)}
             </div>
             <div style={{ fontSize: 12, color: '#f87171', fontWeight: 700, marginTop: 4 }}>
-              守方：{defenderFactionName}（{battle.defenderGeneralName}）
+              {t('tacticalDefender', { faction: defenderFactionName, gen: battle.defenderGeneralName }, locale)}
             </div>
           </div>
 
           {battle.isSiege && (
             <div className="stat-box">
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                <span>南城門耐久</span>
+                <span>{t('southGateHp', undefined, locale)}</span>
                 <span style={{ color: battle.gateHp > 0 ? '#f2cf7e' : '#4ade80', fontWeight: 700 }}>
-                  {battle.gateHp > 0 ? `${battle.gateHp} / ${battle.maxGateHp}` : '已攻破！'}
+                  {battle.gateHp > 0 ? `${battle.gateHp} / ${battle.maxGateHp}` : t('gateBreached', undefined, locale)}
                 </span>
               </div>
               <div style={{ height: 6, background: '#2b2218', borderRadius: 3, marginTop: 5, overflow: 'hidden' }}>
@@ -111,13 +121,25 @@ export const TacticalModal: React.FC<TacticalModalProps> = ({
           {selected && (
             <div className="stat-box">
               <div style={{ fontWeight: 700, color: '#f2cf7e', fontSize: 13 }}>
-                {UNIT_DEFS[selected.unitType].icon} {selected.name}
+                {UNIT_DEFS[selected.unitType].icon} {tUnit(selected.unitType, locale).name}
               </div>
               <div style={{ fontSize: 12, color: '#ddd0b6', marginTop: 3 }}>
-                兵力 {selected.count}/{selected.maxCount}・移動 {selected.mp}/{selected.maxMp}・射程 {selected.range}
+                {t(
+                  'unitBrief',
+                  {
+                    count: selected.count,
+                    max: selected.maxCount,
+                    mp: selected.mp,
+                    maxMp: selected.maxMp,
+                    rng: selected.range,
+                  },
+                  locale
+                )}
               </div>
               <div style={{ fontSize: 11.5, color: selected.hasAttacked ? '#9ca3af' : '#4ade80', marginTop: 2 }}>
-                {selected.hasAttacked ? '本回合已攻擊' : '可發動攻擊'}
+                {selected.hasAttacked
+                  ? t('attackedThisTurn', undefined, locale)
+                  : t('readyToAttack', undefined, locale)}
               </div>
             </div>
           )}
@@ -142,19 +164,21 @@ export const TacticalModal: React.FC<TacticalModalProps> = ({
                   padding: '6px 0',
                 }}
               >
-                {battle.result === 'attacker_win' ? '🏆 攻方勝利！' : '🛡️ 守方擊退來敵'}
+                {battle.result === 'attacker_win'
+                  ? t('attackerWinBanner', undefined, locale)
+                  : t('defenderWinBanner', undefined, locale)}
               </div>
               <button type="button" className="btn-primary" onClick={onFinish}>
-                確認戰果並返回世界地圖
+                {t('confirmBattleBtn', undefined, locale)}
               </button>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <button type="button" className="btn-primary" onClick={onEndPhase}>
-                結束我方階段（敵軍行動）
+                {t('endPhaseBtn', undefined, locale)}
               </button>
               <button type="button" className="btn-secondary" onClick={onAutoResolve}>
-                ⚡ 一鍵自動結算
+                {t('autoResolveBtn', undefined, locale)}
               </button>
             </div>
           )}

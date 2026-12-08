@@ -8,6 +8,7 @@ import {
   TacticalUnit,
   UNIT_DEFS,
 } from './types';
+import { t, tCity, tGeneral, tUnit } from '../i18n';
 
 function createTacticalMap(isSiege: boolean): TacticalTerrain[][] {
   const grid: TacticalTerrain[][] = [];
@@ -98,7 +99,7 @@ export function createTacticalBattle(
       squadId: sq.id,
       side: 'attacker',
       unitType: sq.unitType,
-      name: def.name,
+      name: tUnit(sq.unitType).name,
       x: ux,
       y: uy,
       count: sq.count,
@@ -173,7 +174,7 @@ export function createTacticalBattle(
         squadId: `garrison_${s}`,
         side: 'defender',
         unitType: def.id,
-        name: `${defenderCity.name}守軍`,
+        name: t('garrisonSuffix', { city: tCity(defenderCity.id, defenderCity.name).name }),
         x: ux,
         y: uy,
         count: Math.round(garrisonCount / squadsToSpawn),
@@ -192,6 +193,13 @@ export function createTacticalBattle(
   }
 
   const maxGateHp = defenderCity ? Math.max(120, defenderCity.defense * 2) : 0;
+  const atkGenDisplay = attackerGen ? tGeneral(attackerGen.id, attackerGen.name) : t('defaultGeneral');
+  const defCityDisplay = defenderCity ? tCity(defenderCity.id, defenderCity.name).name : '';
+  const defGenDisplay = defenderGen
+    ? tGeneral(defenderGen.id, defenderGen.name)
+    : defenderCity
+      ? t('castellanSuffix', { city: defCityDisplay })
+      : t('defaultDefender');
 
   return {
     isSiege,
@@ -199,12 +207,12 @@ export function createTacticalBattle(
     worldY: defenderCity ? defenderCity.y : defenderArmy!.y,
     attackerArmyId: attackerArmy.id,
     attackerFactionId: attackerArmy.factionId,
-    attackerGeneralName: attackerGen?.name ?? '主將',
+    attackerGeneralName: atkGenDisplay,
     attackerCombat: attackerGen?.combat ?? 75,
     defenderArmyId: defenderArmy?.id ?? null,
     defenderCityId: defenderCity?.id ?? null,
     defenderFactionId,
-    defenderGeneralName: defenderGen?.name ?? (defenderCity ? `${defenderCity.name}城代` : '守將'),
+    defenderGeneralName: defGenDisplay,
     defenderCombat: defenderGen?.combat ?? 70,
     tiles,
     gateHp: maxGateHp,
@@ -216,8 +224,8 @@ export function createTacticalBattle(
     selectedUnitId: units.find((u) => u.side === 'attacker')?.id ?? null,
     logs: [
       isSiege
-        ? `⚔️ ${attackerGen?.name ?? '攻方'}率軍兵臨【${defenderCity!.name}】城下！攻破城門（耐久 ${maxGateHp}）並佔領主城即可獲勝。`
-        : `⚔️ 兩軍在野戰戰場展開決戰！全殲敵軍即可獲勝。`,
+        ? t('tacLogSiegeStart', { gen: atkGenDisplay, city: defCityDisplay, hp: maxGateHp })
+        : t('tacLogFieldStart'),
     ],
     result: null,
   };
@@ -248,22 +256,22 @@ function checkTacticalOutcome(battle: TacticalBattleState): void {
 
   if (battle.isSiege && aliveAtk.some((u) => battle.tiles[u.y][u.x] === 'keep')) {
     battle.result = 'attacker_win';
-    battle.logs.push('🏰 攻方佔領主城核心！攻城大捷！');
+    battle.logs.push(t('tacLogCaptureKeep'));
     return;
   }
   if (aliveDef.length === 0) {
     battle.result = 'attacker_win';
-    battle.logs.push('🏆 守軍全滅！攻方取得完勝！');
+    battle.logs.push(t('tacLogDefElim'));
     return;
   }
   if (aliveAtk.length === 0) {
     battle.result = 'defender_win';
-    battle.logs.push('🛡️ 攻方全軍覆沒，守軍成功擊退來敵！');
+    battle.logs.push(t('tacLogAtkElim'));
     return;
   }
   if (battle.turn > battle.maxTurns) {
     battle.result = 'defender_win';
-    battle.logs.push('⏳ 戰局超過 15 回合，攻方糧盡退兵，守軍獲勝！');
+    battle.logs.push(t('tacLogTimeout'));
   }
 }
 
@@ -309,8 +317,8 @@ export function attackTacticalTarget(
     atk.mp = 0;
     battle.logs.push(
       battle.gateHp === 0
-        ? `💥 ${atk.name}猛攻城門造成 ${dmg} 傷害，城門轟然倒塌！`
-        : `🔨 ${atk.name}攻打城門造成 ${dmg} 傷害（剩餘耐久 ${battle.gateHp}）。`
+        ? t('tacLogGateBroken', { unit: atk.name, dmg })
+        : t('tacLogGateHit', { unit: atk.name, dmg, hp: battle.gateHp })
     );
     return true;
   }
@@ -331,14 +339,14 @@ export function attackTacticalTarget(
   atk.hasAttacked = true;
   atk.mp = 0;
 
-  let msg = `⚔️ ${atk.name}攻擊${def.name}，殲敵 ${damage} 人`;
+  let msg = t('tacLogAttack', { atk: atk.name, def: def.name, dmg: damage });
   if (def.count <= 0) {
-    msg += `，${def.name}潰散！`;
+    msg += t('tacLogRout', { def: def.name });
   } else if (dist === 1 && def.range === 1) {
     // Melee counter-attack
     const counter = Math.max(15, Math.round(((def.attack * (0.4 + def.count / 600)) / Math.max(10, atk.defense)) * 75));
     atk.count = Math.max(0, atk.count - counter);
-    msg += `（反擊損失 ${counter} 人）`;
+    msg += t('tacLogCounter', { dmg: counter });
   }
   battle.logs.push(msg);
   checkTacticalOutcome(battle);
@@ -435,7 +443,7 @@ export function autoResolveTacticalBattle(battle: TacticalBattleState): void {
     }
     battle.gateHp = 0;
     battle.result = 'attacker_win';
-    battle.logs.push('⚡ 自動結算完成：攻方突破防線，奪得勝利！');
+    battle.logs.push(t('tacLogAutoWin'));
   } else {
     const lossRate = Math.min(0.6, Math.max(0.15, ratio * 1.1));
     for (const u of battle.units) {
@@ -446,6 +454,6 @@ export function autoResolveTacticalBattle(battle: TacticalBattleState): void {
       }
     }
     battle.result = 'defender_win';
-    battle.logs.push('⚡ 自動結算完成：守方固守陣地，擊退敵軍！');
+    battle.logs.push(t('tacLogAutoLose'));
   }
 }

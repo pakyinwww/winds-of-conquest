@@ -4,6 +4,7 @@ import { MAP_HEIGHT, MAP_WIDTH, tileIndex } from './types';
 import { computeReachableTiles, wrapDistX } from './pathfinding';
 import { applyActiveBattleResult, buildOnTile, endTurn } from './simulation';
 import { autoResolveTacticalBattle, createTacticalBattle } from './tacticalBattle';
+import { getDict, setGlobalLocale, t } from '../i18n';
 
 describe('Winds of Conquest Core Engine', () => {
   it('generates a 200x100 world map with 16 factions and land cities', () => {
@@ -95,5 +96,29 @@ describe('Winds of Conquest Core Engine', () => {
     applyActiveBattleResult(state);
     expect(state.cities.zhongdu.factionId).toBe('mongol');
     expect(state.activeBattle).toBeNull();
+  });
+
+  it('has complete zh-Hant and en i18n dictionaries for all factions, cities, and generals', () => {
+    const state = createScenario1206State('mongol');
+    const zh = getDict('zh-Hant');
+    const en = getDict('en');
+
+    for (const fid of Object.keys(state.factions)) {
+      expect(zh.factions[fid]?.name).toBeTruthy();
+      expect(en.factions[fid]?.name).toBeTruthy();
+    }
+    for (const cid of Object.keys(state.cities)) {
+      expect(zh.cities[cid]?.name).toBeTruthy();
+      expect(en.cities[cid]?.name).toBeTruthy();
+    }
+    for (const gid of Object.keys(state.generals)) {
+      expect(zh.generals[gid]).toBeTruthy();
+      expect(en.generals[gid]).toBeTruthy();
+    }
+
+    setGlobalLocale('en');
+    expect(t('startTitle')).toBe('Winds of Conquest');
+    setGlobalLocale('zh-Hant');
+    expect(t('startTitle')).toBe('蒼狼征途');
   });
 });

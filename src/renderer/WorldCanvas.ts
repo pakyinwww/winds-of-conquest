@@ -1,5 +1,4 @@
 import {
-  BUILDING_DEFS,
   GameState,
   MAP_HEIGHT,
   MAP_WIDTH,
@@ -8,6 +7,7 @@ import {
   tileIndex,
   wrapX,
 } from '../engine/types';
+import { t, tBuilding, tCity, tGeneral } from '../i18n';
 import { ReachableResult } from '../engine/pathfinding';
 import { canBuildOnTile } from '../engine/simulation';
 
@@ -247,7 +247,7 @@ export class WorldMapRenderer {
               ctx.font = `700 ${Math.round(zoom * 0.44)}px "Noto Serif TC", serif`;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText(BUILDING_DEFS[tile.building].shortName, sx + zoom / 2, sy + zoom / 2 + 0.5);
+              ctx.fillText(tBuilding(tile.building).shortName, sx + zoom / 2, sy + zoom / 2 + 0.5);
             }
           }
         }
@@ -325,11 +325,11 @@ export class WorldMapRenderer {
         ctx.font = `700 ${Math.max(9, Math.round(zoom * 0.48))}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(city.isCapital ? '★' : '城', cx, cy + 0.5);
+        ctx.fillText(city.isCapital ? '★' : t('canvasCityGlyph'), cx, cy + 0.5);
 
         // City nameplate
         if (zoom >= 12) {
-          const label = city.name;
+          const label = tCity(city.id, city.name).name;
           ctx.font = `700 ${Math.max(10, Math.min(14, Math.round(zoom * 0.44)))}px "Noto Serif TC", serif`;
           const tw = ctx.measureText(label).width + 10;
           const th = Math.max(15, Math.round(zoom * 0.56));
@@ -390,7 +390,8 @@ export class WorldMapRenderer {
 
         // Troop count + general tag
         if (zoom >= 15) {
-          const tag = `${gen?.name ?? '軍'} ${totalTroops}`;
+          const genLabel = gen ? tGeneral(gen.id, gen.name) : t('defaultGeneral');
+          const tag = `${genLabel} ${totalTroops}`;
           ctx.font = `600 ${Math.max(9, Math.min(12, Math.round(zoom * 0.36)))}px "Noto Sans TC", sans-serif`;
           const tw = ctx.measureText(tag).width + 8;
           ctx.fillStyle = 'rgba(20, 16, 12, 0.85)';

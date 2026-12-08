@@ -15,6 +15,7 @@ import {
   wrapX,
 } from './types';
 import { findNearestLandTile, generateWorldMap, geoToGrid } from './worldGen';
+import { t, tFaction } from '../i18n';
 
 export interface FactionSeed {
   id: string;
@@ -659,7 +660,10 @@ export function createScenario1206State(playerFactionId: string): GameState {
         year: 1206,
         season: 0,
         type: 'info',
-        message: `1206 年春，${factions[playerFactionId].name}在${factions[playerFactionId].rulerName}的旗幟下開啟全球征途！`,
+        message: t('logStart', {
+          faction: tFaction(playerFactionId).name,
+          ruler: tFaction(playerFactionId).rulerName,
+        }),
       },
     ],
     activeBattle: null,

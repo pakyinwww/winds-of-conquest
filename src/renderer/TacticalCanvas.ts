@@ -5,6 +5,7 @@ import {
   UNIT_DEFS,
 } from '../engine/types';
 import { isTacticalTilePassable, tacticalDist } from '../engine/tacticalBattle';
+import { t as tr } from '../i18n';
 
 const TAC_COLORS: Record<TacticalTerrain, string> = {
   plains: '#b6c588',
@@ -52,13 +53,13 @@ export function renderTacticalCanvas(
         ctx.font = `700 ${Math.round(cell * 0.42)}px "Noto Serif TC", serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(battle.gateHp > 0 ? '門' : '破', px + cell / 2, py + cell / 2);
+        ctx.fillText(battle.gateHp > 0 ? tr('canvasGateIntact') : tr('canvasGateBroken'), px + cell / 2, py + cell / 2);
       } else if (t === 'keep') {
         ctx.fillStyle = '#fff4cc';
         ctx.font = `700 ${Math.round(cell * 0.48)}px "Noto Serif TC", serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('本', px + cell / 2, py + cell / 2);
+        ctx.fillText(tr('canvasKeepGlyph'), px + cell / 2, py + cell / 2);
       } else if (t === 'forest') {
         ctx.fillStyle = '#486b3e';
         ctx.beginPath();

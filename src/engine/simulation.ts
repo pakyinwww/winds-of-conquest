@@ -16,6 +16,7 @@ import {
 import { computeReachableTiles, gridDistance, reconstructPath } from './pathfinding';
 import { claimCityTerritory, nextUid, updateFogOfWar } from './scenario1206';
 import { createTacticalBattle } from './tacticalBattle';
+import { t, tBuilding, tCity, tFaction, tGeneral, tSeason } from '../i18n';
 
 export function addLog(
   state: GameState,
@@ -58,17 +59,17 @@ export function canBuildOnTile(
   bType: BuildingType
 ): { ok: boolean; reason?: string } {
   const city = state.cities[cityId];
-  if (!city) return { ok: false, reason: '找不到城市' };
+  if (!city) return { ok: false, reason: t('errNoCity') };
   const faction = state.factions[city.factionId];
   const tile = state.tiles[tileIndex(x, y)];
-  if (!tile) return { ok: false, reason: '無效座標' };
-  if (tile.cityId) return { ok: false, reason: '無法覆蓋城市中心' };
-  if (tile.territoryCityId !== cityId) return { ok: false, reason: '超出該城市領地範圍' };
-  if (tile.building === bType) return { ok: false, reason: '此格已有相同設施' };
+  if (!tile) return { ok: false, reason: t('errInvalidCoord') };
+  if (tile.cityId) return { ok: false, reason: t('errNoCityCenter') };
+  if (tile.territoryCityId !== cityId) return { ok: false, reason: t('errOutOfTerritory') };
+  if (tile.building === bType) return { ok: false, reason: t('errSameBuilding') };
 
   const def = BUILDING_DEFS[bType];
   if (!def.allowedTerrains.includes(tile.terrain)) {
-    return { ok: false, reason: `無法在此地形建造${def.name}` };
+    return { ok: false, reason: t('errBadTerrain', { name: tBuilding(bType).name }) };
   }
   if (bType === 'shipyard' && tile.terrain !== 'shallow_sea') {
     // Must be adjacent to water
@@ -81,11 +82,11 @@ export function canBuildOnTile(
         if (nt.terrain === 'shallow_sea' || nt.terrain === 'deep_ocean') nearWater = true;
       }
     }
-    if (!nearWater) return { ok: false, reason: '造船廠必須建於沿海方格' };
+    if (!nearWater) return { ok: false, reason: t('errShipyardCoast') };
   }
 
   const cost = getCityBuildingCost(state, city, bType);
-  if (faction.gold < cost) return { ok: false, reason: `金錢不足（需 ${cost}）` };
+  if (faction.gold < cost) return { ok: false, reason: t('errNeedGold', { cost }) };
   return { ok: true };
 }
 
@@ -118,7 +119,12 @@ export function buildOnTile(
   if (faction.isPlayer) {
     addLog(
       state,
-      `🏗️ 在【${city.name}】領地建造了「${def.name}」（花費 ${cost} 金）${bType === 'shipyard' ? '，已解鎖遠洋深海航行！' : ''}`,
+      t('logBuild', {
+        city: tCity(city.id, city.name).name,
+        building: tBuilding(bType).name,
+        cost,
+        extra: bType === 'shipyard' ? t('logBuildShipyardExtra') : '',
+      }),
       'build'
     );
   }
@@ -133,9 +139,9 @@ export function recruitAndDeployArmy(
 ): { ok: boolean; reason?: string; armyId?: string } {
   const city = state.cities[cityId];
   const general = state.generals[generalId];
-  if (!city || !general) return { ok: false, reason: '無效城市或武將' };
-  if (general.cityId !== cityId || general.armyId) return { ok: false, reason: '該武將目前無法出征' };
-  if (unitTypes.length === 0 || unitTypes.length > 4) return { ok: false, reason: '請選擇 1～4 支部隊編組' };
+  if (!city || !general) return { ok: false, reason: t('errBadGeneral') };
+  if (general.cityId !== cityId || general.armyId) return { ok: false, reason: t('errGeneralBusy') };
+  if (unitTypes.length === 0 || unitTypes.length > 4) return { ok: false, reason: t('errSquadRange') };
 
   const faction = state.factions[city.factionId];
   let totalGold = 0;
@@ -144,8 +150,8 @@ export function recruitAndDeployArmy(
     totalGold += UNIT_DEFS[ut].costGold;
     totalFood += UNIT_DEFS[ut].costFood;
   }
-  if (faction.gold < totalGold) return { ok: false, reason: `金錢不足（需 ${totalGold}）` };
-  if (faction.food < totalFood) return { ok: false, reason: `糧草不足（需 ${totalFood}）` };
+  if (faction.gold < totalGold) return { ok: false, reason: t('errNeedGold', { cost: totalGold }) };
+  if (faction.food < totalFood) return { ok: false, reason: t('errNeedFood', { cost: totalFood }) };
 
   // Find empty adjacent tile around city
   let sx = city.x;
@@ -169,7 +175,7 @@ export function recruitAndDeployArmy(
       }
     }
   }
-  if (!found) return { ok: false, reason: '城市周圍無空位可出征' };
+  if (!found) return { ok: false, reason: t('errNoSpawnTile') };
 
   faction.gold -= totalGold;
   faction.food -= totalFood;
@@ -201,7 +207,15 @@ export function recruitAndDeployArmy(
   general.armyId = armyId;
 
   if (faction.isPlayer) {
-    addLog(state, `🚩 ${general.name}率領 ${unitTypes.length * 500} 兵馬自【${city.name}】出征！`, 'info');
+    addLog(
+      state,
+      t('logDeploy', {
+        general: tGeneral(general.id, general.name),
+        troops: unitTypes.length * 500,
+        city: tCity(city.id, city.name).name,
+      }),
+      'info'
+    );
     updateFogOfWar(state);
   }
   return { ok: true, armyId };
@@ -242,7 +256,11 @@ function resolveQuickFieldSkirmish(state: GameState, attacker: Army, defender: A
     if (attacker.factionId === state.playerFactionId || defender.factionId === state.playerFactionId) {
       addLog(
         state,
-        `⚔️ 野戰捷報：${atkGen?.name ?? '攻方'}擊潰${state.factions[defender.factionId].shortName}軍（${defGen?.name ?? '敵將'}）！`,
+        t('logSkirmishWin', {
+          atkGen: atkGen ? tGeneral(atkGen.id, atkGen.name) : t('defaultGeneral'),
+          defFac: tFaction(defender.factionId).shortName,
+          defGen: defGen ? tGeneral(defGen.id, defGen.name) : t('defaultDefender'),
+        }),
         'combat'
       );
     }
@@ -261,7 +279,10 @@ function resolveQuickFieldSkirmish(state: GameState, attacker: Army, defender: A
     if (attacker.factionId === state.playerFactionId || defender.factionId === state.playerFactionId) {
       addLog(
         state,
-        `🛡️ 野戰失利：${atkGen?.name ?? '攻方'}遭${state.factions[defender.factionId].shortName}軍擊退！`,
+        t('logSkirmishLose', {
+          atkGen: atkGen ? tGeneral(atkGen.id, atkGen.name) : t('defaultGeneral'),
+          defFac: tFaction(defender.factionId).shortName,
+        }),
         'combat'
       );
     }
@@ -275,13 +296,13 @@ export function moveArmy(
   targetY: number
 ): { ok: boolean; reason?: string; startedBattle?: boolean } {
   const army = state.armies[armyId];
-  if (!army) return { ok: false, reason: '找不到部隊' };
+  if (!army) return { ok: false, reason: t('errNoArmy') };
   const tx = wrapX(targetX);
   const ty = targetY;
 
   const reachable = computeReachableTiles(state, army);
   const path = reconstructPath(reachable, army.x, army.y, tx, ty);
-  if (!path || path.length === 0) return { ok: false, reason: '超出移動範圍或無法通行（深海需航海 Lv.2 或造船廠）' };
+  if (!path || path.length === 0) return { ok: false, reason: t('errUnreachable') };
 
   const totalCost = reachable.costs.get(tileIndex(tx, ty)) ?? army.mp;
   const general = state.generals[army.generalId];
@@ -376,7 +397,11 @@ export function captureCity(state: GameState, cityId: string, newFactionId: stri
     state.factions[oldFactionId].isEliminated = true;
     addLog(
       state,
-      `👑 ${state.factions[newFactionId].name}攻陷【${city.name}】，${state.factions[oldFactionId].name}宣告滅亡！`,
+      t('logEliminated', {
+        winner: tFaction(newFactionId).name,
+        city: tCity(city.id, city.name).name,
+        loser: tFaction(oldFactionId).name,
+      }),
       'conquest'
     );
   } else {
@@ -390,7 +415,10 @@ export function captureCity(state: GameState, cityId: string, newFactionId: stri
     }
     addLog(
       state,
-      `🚩 ${state.factions[newFactionId].name}成功攻佔【${city.name}】！`,
+      t('logCaptured', {
+        winner: tFaction(newFactionId).name,
+        city: tCity(city.id, city.name).name,
+      }),
       'conquest'
     );
   }
@@ -593,7 +621,13 @@ export function endTurn(state: GameState): void {
 
   addLog(
     state,
-    `📅 ${state.year} 年${seasonName(state.season)}到來（國庫 +${playerGoldDelta} 金，糧草 +${playerFoodDelta}${isAutumn ? '・秋收豐年！' : ''}）。`,
+    t('logSeasonStart', {
+      year: state.year,
+      season: tSeason(state.season),
+      gold: playerGoldDelta,
+      food: playerFoodDelta,
+      autumn: isAutumn ? t('logAutumnBonus') : '',
+    }),
     'info'
   );
   updateFogOfWar(state);

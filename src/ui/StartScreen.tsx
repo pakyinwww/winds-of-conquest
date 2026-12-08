@@ -1,30 +1,49 @@
 import React, { useState } from 'react';
+import { Globe } from 'lucide-react';
 import { SCENARIO_1206_FACTIONS } from '../engine/scenario1206';
 import { UNIT_DEFS } from '../engine/types';
+import { t, tFaction, tUnit, useI18n } from '../i18n';
 
 interface StartScreenProps {
   onStart: (factionId: string) => void;
 }
 
 export const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
+  const { locale, toggleLocale } = useI18n();
   const [selectedId, setSelectedId] = useState<string>('mongol');
 
   return (
-    <div className="start-screen">
+    <div className="start-screen" style={{ position: 'relative' }}>
+      <button
+        type="button"
+        className="btn-secondary"
+        onClick={toggleLocale}
+        style={{
+          position: 'absolute',
+          top: 20,
+          right: 24,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        <Globe size={14} />
+        {locale === 'zh-Hant' ? 'English' : '繁體中文'}
+      </button>
+
       <div className="start-header">
         <div style={{ color: '#d6a954', fontSize: 13, letterSpacing: 4, marginBottom: 6 }}>
-          WINDS OF CONQUEST ・ 1206 全球大戰略
+          {t('startEyebrow', undefined, locale)}
         </div>
-        <h1 className="start-title serif">蒼狼征途</h1>
-        <p className="start-subtitle">
-          致敬《成吉思汗4：蒼狼與白鹿》的 200×100 全世界四角方格箱庭戰略。
-          在羊皮紙迷霧中開疆拓土、興建城郭與造船廠、率領史實名將橫渡深海，以 15×15 攻城戰場一統天下！
-        </p>
+        <h1 className="start-title serif">{t('startTitle', undefined, locale)}</h1>
+        <p className="start-subtitle">{t('startSubtitle', undefined, locale)}</p>
       </div>
 
       <div className="faction-grid">
         {SCENARIO_1206_FACTIONS.map((fac) => {
           const isSelected = fac.id === selectedId;
+          const ft = tFaction(fac.id, locale);
+          const leadUnit = fac.startingUnits[0];
           return (
             <button
               key={fac.id}
@@ -38,19 +57,23 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
                   style={{ background: fac.color, border: `1px solid ${fac.secondaryColor}` }}
                 />
                 <div>
-                  <div className="faction-name serif">{fac.name}</div>
+                  <div className="faction-name serif">{ft.name}</div>
                   <div className="faction-meta">
-                    君主：{fac.rulerName} ・ {fac.region} ・ {fac.cities.length} 城
+                    {t('rulerLabel', undefined, locale)}: {ft.rulerName} ・ {ft.region} ・{' '}
+                    {t('citiesCount', { n: fac.cities.length }, locale)}
                   </div>
                 </div>
               </div>
-              <div className="faction-desc">{fac.description}</div>
+              <div className="faction-desc">{ft.description}</div>
               <div className="faction-tags">
                 <span className="tag">
-                  特色兵：{UNIT_DEFS[fac.startingUnits[0]].icon} {UNIT_DEFS[fac.startingUnits[0]].name}
+                  {t('specialtyUnit', undefined, locale)}: {UNIT_DEFS[leadUnit].icon}{' '}
+                  {tUnit(leadUnit, locale).name}
                 </span>
                 <span className="tag">
-                  {fac.navigationLevel >= 2 ? '⛵ 可遠航深海' : '⚓ 近海起步'}
+                  {fac.navigationLevel >= 2
+                    ? t('deepSeaReadyBadge', undefined, locale)
+                    : t('coastalStartBadge', undefined, locale)}
                 </span>
               </div>
             </button>
@@ -64,7 +87,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
         onClick={() => onStart(selectedId)}
         style={{ fontSize: 18, padding: '12px 42px' }}
       >
-        以【{SCENARIO_1206_FACTIONS.find((f) => f.id === selectedId)?.name}】開啟 1206 全球征途
+        {t('startButton', { faction: tFaction(selectedId, locale).name }, locale)}
       </button>
     </div>
   );

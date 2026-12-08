@@ -5,11 +5,11 @@ import {
   BuildingType,
   City,
   GameState,
-  SKILL_INFO,
   UNIT_DEFS,
   UnitTypeId,
 } from '../engine/types';
 import { getAvailableUnitsForFaction, getCityBuildingCost } from '../engine/simulation';
+import { t, tBuilding, tCity, tFaction, tGeneral, tSkill, tUnit, useI18n } from '../i18n';
 
 interface CityPanelProps {
   state: GameState;
@@ -36,7 +36,10 @@ export const CityPanel: React.FC<CityPanelProps> = ({
   onSelectBuild,
   onDeployArmy,
 }) => {
+  const { locale } = useI18n();
   const faction = state.factions[city.factionId];
+  const ct = tCity(city.id, city.name, locale);
+  const ft = tFaction(city.factionId, locale);
   const isMine = city.factionId === state.playerFactionId;
   const idleGenerals = Object.values(state.generals).filter(
     (g) => g.cityId === city.id && !g.armyId
@@ -62,10 +65,10 @@ export const CityPanel: React.FC<CityPanelProps> = ({
         <div>
           <div className="serif" style={{ fontSize: 18, fontWeight: 700, color: '#f2cf7e' }}>
             {city.isCapital ? '★ ' : ''}
-            {city.name}
+            {ct.name}
           </div>
           <div style={{ fontSize: 12, color: '#b8a88a' }}>
-            {faction.name} ・ 特產：{city.specialty}
+            {ft.name} ・ {t('specialtyLabel', { name: ct.specialty || city.specialty }, locale)}
           </div>
         </div>
         <button type="button" className="btn-secondary" onClick={onClose} style={{ padding: '4px 7px' }}>
@@ -76,11 +79,11 @@ export const CityPanel: React.FC<CityPanelProps> = ({
       <div className="panel-body">
         <div className="stat-grid">
           <div className="stat-box">
-            <div style={{ color: '#b8a88a', fontSize: 11 }}>人口</div>
+            <div style={{ color: '#b8a88a', fontSize: 11 }}>{t('population', undefined, locale)}</div>
             <div style={{ fontWeight: 700 }}>{city.population.toLocaleString()}</div>
           </div>
           <div className="stat-box">
-            <div style={{ color: '#b8a88a', fontSize: 11 }}>城防 / 守軍</div>
+            <div style={{ color: '#b8a88a', fontSize: 11 }}>{t('defenseGarrison', undefined, locale)}</div>
             <div style={{ fontWeight: 700 }}>
               {city.defense} / {city.garrison}
             </div>
@@ -88,13 +91,13 @@ export const CityPanel: React.FC<CityPanelProps> = ({
         </div>
 
         <div>
-          <h4 className="section-title">文化水準（成吉思汗4 體系）</h4>
+          <h4 className="section-title">{t('cultureHeader', undefined, locale)}</h4>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#e6d8bc' }}>
-            <span>農耕 {city.culture.farming}</span>
-            <span>牧畜 {city.culture.herding}</span>
-            <span>戰術 {city.culture.tactics}</span>
-            <span style={{ color: '#7dd3fc' }}>航海 {city.culture.navigation}</span>
-            <span>築城 {city.culture.architecture}</span>
+            <span>{t('cultureFarming', { v: city.culture.farming }, locale)}</span>
+            <span>{t('cultureHerding', { v: city.culture.herding }, locale)}</span>
+            <span>{t('cultureTactics', { v: city.culture.tactics }, locale)}</span>
+            <span style={{ color: '#7dd3fc' }}>{t('cultureNavigation', { v: city.culture.navigation }, locale)}</span>
+            <span>{t('cultureArchitecture', { v: city.culture.architecture }, locale)}</span>
           </div>
         </div>
 
@@ -103,7 +106,7 @@ export const CityPanel: React.FC<CityPanelProps> = ({
             <div>
               <h4 className="section-title">
                 <Hammer size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                箱庭內政：點擊設施後於領地方格建造
+                {t('civicHeader', undefined, locale)}
               </h4>
               {state.pendingBuildType && (
                 <div
@@ -116,42 +119,46 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                     alignItems: 'center',
                   }}
                 >
-                  <span>請點擊地圖金色方格建造「{BUILDING_DEFS[state.pendingBuildType].name}」</span>
+                  <span>{t('buildPrompt', { name: tBuilding(state.pendingBuildType, locale).name }, locale)}</span>
                   <button
                     type="button"
                     className="btn-secondary"
                     style={{ padding: '2px 8px', fontSize: 11 }}
                     onClick={() => onSelectBuild(null)}
                   >
-                    取消
+                    {t('cancel', undefined, locale)}
                   </button>
                 </div>
               )}
               <div className="build-grid">
                 {BUILD_ORDER.map((bt) => {
                   const def = BUILDING_DEFS[bt];
+                  const bText = tBuilding(bt, locale);
                   const cost = getCityBuildingCost(state, city, bt);
                   const isActive = state.pendingBuildType === bt;
+                  const gLbl = t('yieldGold', undefined, locale);
+                  const fLbl = t('yieldFood', undefined, locale);
+                  const trLbl = t('yieldTroop', undefined, locale);
                   return (
                     <button
                       key={bt}
                       type="button"
                       className={`build-btn ${isActive ? 'active' : ''}`}
                       onClick={() => onSelectBuild(isActive ? null : bt)}
-                      title={def.description}
+                      title={bText.desc}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                        <span>{def.name}</span>
-                        <span style={{ color: '#f2cf7e' }}>{cost}金</span>
+                        <span>{bText.name}</span>
+                        <span style={{ color: '#f2cf7e' }}>{t('goldUnit', { n: cost }, locale)}</span>
                       </div>
                       <div style={{ fontSize: 10.5, color: '#b8a88a', marginTop: 2 }}>
                         {bt === 'shipyard'
-                          ? '沿海・解鎖遠洋'
+                          ? t('shipyardHint', undefined, locale)
                           : bt === 'road'
-                            ? '大幅加速行軍'
-                            : `${def.goldYield ? `金${def.goldYield > 0 ? '+' : ''}${def.goldYield} ` : ''}${
-                                def.foodYield ? `糧+${def.foodYield} ` : ''
-                              }${def.troopYield ? `兵+${def.troopYield}` : ''}`}
+                            ? t('roadHint', undefined, locale)
+                            : `${def.goldYield ? `${gLbl}${def.goldYield > 0 ? '+' : ''}${def.goldYield} ` : ''}${
+                                def.foodYield ? `${fLbl}+${def.foodYield} ` : ''
+                              }${def.troopYield ? `${trLbl}+${def.troopYield}` : ''}`}
                       </div>
                     </button>
                   );
@@ -162,12 +169,10 @@ export const CityPanel: React.FC<CityPanelProps> = ({
             <div>
               <h4 className="section-title">
                 <Swords size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                編組出征（將領率隊）
+                {t('deployHeader', undefined, locale)}
               </h4>
               {idleGenerals.length === 0 ? (
-                <div style={{ fontSize: 12, color: '#a89a80' }}>
-                  目前城內無待命武將（所有武將均已出征在外）。
-                </div>
+                <div style={{ fontSize: 12, color: '#a89a80' }}>{t('noIdleGenerals', undefined, locale)}</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <select
@@ -184,7 +189,17 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                   >
                     {idleGenerals.map((g) => (
                       <option key={g.id} value={g.id}>
-                        {g.name}（政{g.politics}/戰{g.combat}/智{g.intellect}・{SKILL_INFO[g.skill].name}）
+                        {t(
+                          'generalOption',
+                          {
+                            name: tGeneral(g.id, g.name, locale),
+                            p: g.politics,
+                            c: g.combat,
+                            i: g.intellect,
+                            skill: tSkill(g.skill, locale).name,
+                          },
+                          locale
+                        )}
                       </option>
                     ))}
                   </select>
@@ -192,6 +207,7 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                     {availableUnits.map((ut) => {
                       const u = UNIT_DEFS[ut];
+                      const uText = tUnit(ut, locale);
                       return (
                         <button
                           key={ut}
@@ -200,9 +216,9 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                           style={{ fontSize: 11.5, padding: '4px 8px' }}
                           disabled={selectedSquads.length >= 4}
                           onClick={() => setSelectedSquads([...selectedSquads, ut])}
-                          title={u.description}
+                          title={uText.desc}
                         >
-                          +{u.icon} {u.name}
+                          +{u.icon} {uText.name}
                         </button>
                       );
                     })}
@@ -218,7 +234,7 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                     }}
                   >
                     <div style={{ color: '#b8a88a', marginBottom: 4 }}>
-                      已編組 ({selectedSquads.length}/4 隊)：
+                      {t('selectedSquads', { n: selectedSquads.length }, locale)}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                       {selectedSquads.map((ut, i) => (
@@ -227,9 +243,9 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                           className="tag"
                           style={{ cursor: 'pointer' }}
                           onClick={() => setSelectedSquads(selectedSquads.filter((_, idx) => idx !== i))}
-                          title="點擊移除"
+                          title={t('clickToRemove', undefined, locale)}
                         >
-                          {UNIT_DEFS[ut].icon} {UNIT_DEFS[ut].name} ×
+                          {UNIT_DEFS[ut].icon} {tUnit(ut, locale).name} ×
                         </span>
                       ))}
                     </div>
@@ -247,7 +263,7 @@ export const CityPanel: React.FC<CityPanelProps> = ({
                     }
                     onClick={() => onDeployArmy(activeGenId, selectedSquads)}
                   >
-                    出征（{totalGold} 金 / {totalFood} 糧）
+                    {t('deployBtn', { gold: totalGold, food: totalFood }, locale)}
                   </button>
                 </div>
               )}
@@ -255,7 +271,7 @@ export const CityPanel: React.FC<CityPanelProps> = ({
           </>
         ) : (
           <div style={{ fontSize: 12.5, color: '#d4c4a8', lineHeight: 1.6 }}>
-            此城隸屬【{faction.name}】。派遣我方軍團移動至該城座標即可發動 <b>15×15 攻城戰</b>！
+            {t('enemyCityHint', { faction: ft.name }, locale)}
           </div>
         )}
       </div>
