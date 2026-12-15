@@ -1,5 +1,5 @@
 import React from 'react';
-import { Anchor, Coins, Compass, FastForward, Globe, Shield, Wheat } from 'lucide-react';
+import { Anchor, Coins, Compass, FastForward, Globe, Settings, Shield, Wheat } from 'lucide-react';
 import { GameState } from '../engine/types';
 import { canFactionCrossDeepOcean } from '../engine/pathfinding';
 import { t, tFaction, tSeason, useI18n } from '../i18n';
@@ -8,14 +8,14 @@ interface TopBarProps {
   state: GameState;
   onEndTurn: () => void;
   onJumpCapital: () => void;
-  onReturnTitle: () => void;
+  onOpenSettings: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
   state,
   onEndTurn,
   onJumpCapital,
-  onReturnTitle,
+  onOpenSettings,
 }) => {
   const { locale, toggleLocale } = useI18n();
   const faction = state.factions[state.playerFactionId];
@@ -93,8 +93,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Compass size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
           {t('capitalBtn', undefined, locale)}
         </button>
-        <button type="button" className="btn-secondary" onClick={onReturnTitle}>
-          {t('chooseFactionBtn', undefined, locale)}
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={onOpenSettings}
+          title={t('settingsTitle', undefined, locale)}
+          style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+        >
+          <Settings size={14} />
+          {t('settingsBtn', undefined, locale)}
         </button>
         <button
           type="button"

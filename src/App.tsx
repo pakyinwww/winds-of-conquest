@@ -30,6 +30,7 @@ import { CityPanel } from './ui/CityPanel';
 import { ArmyPanel } from './ui/ArmyPanel';
 import { MiniMap } from './ui/MiniMap';
 import { TacticalModal } from './ui/TacticalModal';
+import { SettingsModal } from './ui/SettingsModal';
 
 export function App() {
   const { locale } = useI18n();
@@ -37,8 +38,11 @@ export function App() {
   const [tick, setTick] = useState(0); // forces React re-render after in-place engine mutations
   const [camera, setCamera] = useState<Camera>({ x: 150, y: 24, zoom: 28 });
   const [hoverTile, setHoverTile] = useState<{ x: number; y: number } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; tone: 'error' | 'info' } | null>(null);
   const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(true);
+  const [showLog, setShowLog] = useState(true);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WorldMapRenderer>(new WorldMapRenderer());
@@ -53,10 +57,10 @@ export function App() {
 
   const bump = useCallback(() => setTick((t) => t + 1), []);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const showToast = useCallback((msg: string, tone: 'error' | 'info' = 'error') => {
+    setToast({ msg, tone });
     setTimeout(() => {
-      setToast((cur) => (cur === msg ? null : cur));
+      setToast((cur) => (cur?.msg === msg ? null : cur));
     }, 2800);
   }, []);
 
@@ -65,7 +69,33 @@ export function App() {
     const cap = st.cities[st.factions[factionId].capitalCityId];
     setGameState(st);
     setCamera({ x: cap.x + 0.5, y: cap.y + 0.5, zoom: 30 });
+    setIsSettingsOpen(false);
     bump();
+  };
+
+  const handleRestartGame = () => {
+    if (!gameState) return;
+    const factionId = gameState.playerFactionId;
+    const st = createScenario1206State(factionId);
+    const cap = st.cities[st.factions[factionId].capitalCityId];
+    setGameState(st);
+    setCamera({ x: cap.x + 0.5, y: cap.y + 0.5, zoom: 30 });
+    setIsSettingsOpen(false);
+    bump();
+    showToast(t('settingsToastRestarted', { faction: tFaction(factionId, locale).name }, locale), 'info');
+  };
+
+  const handleReturnTitle = () => {
+    setIsSettingsOpen(false);
+    setGameState(null);
+  };
+
+  const handleResetCamera = () => {
+    if (!gameState) return;
+    const cap = gameState.cities[gameState.factions[gameState.playerFactionId].capitalCityId];
+    if (cap) {
+      setCamera({ x: cap.x + 0.5, y: cap.y + 0.5, zoom: 30 });
+    }
   };
 
   useEffect(() => {
@@ -73,6 +103,21 @@ export function App() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (!gameState) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSettingsOpen((open) => {
+          if (open) return false;
+          if (gameState.activeBattle) return false;
+          return true;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gameState]);
 
   const selectedArmy = gameState?.selectedArmyId ? gameState.armies[gameState.selectedArmyId] ?? null : null;
   const selectedCity = gameState?.selectedCityId ? gameState.cities[gameState.selectedCityId] ?? null : null;
@@ -279,7 +324,7 @@ export function App() {
             bump();
           }
         }}
-        onReturnTitle={() => setGameState(null)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       {hoverInfo && <div className="hover-pill">{hoverInfo}</div>}
@@ -291,17 +336,17 @@ export function App() {
             top: 66,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(180, 50, 40, 0.94)',
-            color: '#fff',
+            background: toast.tone === 'info' ? 'rgba(34, 27, 18, 0.95)' : 'rgba(180, 50, 40, 0.94)',
+            color: toast.tone === 'info' ? '#f2cf7e' : '#fff',
             padding: '7px 16px',
             borderRadius: 6,
             fontSize: 13,
             fontWeight: 600,
             zIndex: 35,
-            border: '1px solid #fca5a5',
+            border: toast.tone === 'info' ? '1px solid #d6a954' : '1px solid #fca5a5',
           }}
         >
-          {toast}
+          {toast.msg}
         </div>
       )}
 
@@ -342,24 +387,28 @@ export function App() {
         />
       )}
 
-      <MiniMap
-        state={gameState}
-        camera={camera}
-        viewportW={viewport.w}
-        viewportH={viewport.h}
-        onJump={(x, y) => setCamera((c) => ({ ...c, x: x + 0.5, y: y + 0.5 }))}
-      />
+      {showMinimap && (
+        <MiniMap
+          state={gameState}
+          camera={camera}
+          viewportW={viewport.w}
+          viewportH={viewport.h}
+          onJump={(x, y) => setCamera((c) => ({ ...c, x: x + 0.5, y: y + 0.5 }))}
+        />
+      )}
 
-      <div className="log-box">
-        {gameState.logs.slice(0, 8).map((entry) => (
-          <div key={entry.id} style={{ color: entry.type === 'conquest' ? '#f2cf7e' : '#dfd2b8' }}>
-            <span style={{ color: '#8f7d60', marginRight: 6 }}>
-              [{entry.year} {tSeason(entry.season, locale)}]
-            </span>
-            {entry.message}
-          </div>
-        ))}
-      </div>
+      {showLog && (
+        <div className="log-box" style={showMinimap ? undefined : { left: 12 }}>
+          {gameState.logs.slice(0, 8).map((entry) => (
+            <div key={entry.id} style={{ color: entry.type === 'conquest' ? '#f2cf7e' : '#dfd2b8' }}>
+              <span style={{ color: '#8f7d60', marginRight: 6 }}>
+                [{entry.year} {tSeason(entry.season, locale)}]
+              </span>
+              {entry.message}
+            </div>
+          ))}
+        </div>
+      )}
 
       {gameState.activeBattle && (
         <TacticalModal
@@ -381,6 +430,20 @@ export function App() {
             applyActiveBattleResult(gameState);
             bump();
           }}
+        />
+      )}
+
+      {isSettingsOpen && (
+        <SettingsModal
+          factionName={tFaction(gameState.playerFactionId, locale).name}
+          showMinimap={showMinimap}
+          showLog={showLog}
+          onToggleMinimap={() => setShowMinimap((v) => !v)}
+          onToggleLog={() => setShowLog((v) => !v)}
+          onResetCamera={handleResetCamera}
+          onRestartGame={handleRestartGame}
+          onReturnTitle={handleReturnTitle}
+          onClose={() => setIsSettingsOpen(false)}
         />
       )}
     </div>
